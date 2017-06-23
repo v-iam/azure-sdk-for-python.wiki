@@ -15,9 +15,9 @@
 # Overview
 
 This page is to help you write tests for Azure Python SDK when these tests require Azure HTTP requests.
-Our framework rests upon on a HTTP recording system ([vcr.py](https://pypi.python.org/pypi/vcrpy)).
+Our test framework rests upon on a HTTP recording system ([vcr.py](https://pypi.python.org/pypi/vcrpy)).
 We will describe:
-- How to authenticate to Azure, in order to be able to record/play HTTP requests
+- How to authenticate to Azure, in order to be able to record HTTP requests
 - How to write tests using our Python utility classes
 
 # Authenticate
@@ -154,6 +154,7 @@ The `mgmt_settings_real.py` should start from a copy of `mgmt_settings_fake.py`.
 Then, you change every fake settings by your actual settings.
 **`mgmt_settings_real.py` is not intended to be committed since it contains your actual credentials. This file is added in the .gitignore for that purpose**
 
+Legacy tests use the `@record` decorator to 
 To be able to be recorded, each test must have the `@record` decorator:
 ```python
 @record
