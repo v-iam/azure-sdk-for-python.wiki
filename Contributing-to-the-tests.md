@@ -14,32 +14,35 @@
 
 # Overview
 
-This page is to help you writing tests for Azure Python SDK when these tests implies Azure HTTP requests. Our framework rests upon on a HTTP recording system ([vcr.py](https://pypi.python.org/pypi/vcrpy)).
-We will find here:
+This page is to help you write tests for Azure Python SDK when these tests require Azure HTTP requests.
+Our framework rests upon on a HTTP recording system ([vcr.py](https://pypi.python.org/pypi/vcrpy)).
+We will describe:
 - How to authenticate to Azure, in order to be able to record/play HTTP requests
-- How to write tests using our Python utilities classes
+- How to write tests using our Python utility classes
 
 # Authenticate
 
-You have several ways to authenticate to Azure. To be able to use the tests framework, you must use an authentication which gives you a token:
+You have several ways to authenticate to Azure.
+To be able to use the test framework,
+you must use an authentication which gives you a token:
 - OAuth authentication using Azure Active Directory user/password
 - OAuth authentication using Active Directory application and service principal
 
 Certificate authentication does not allow you to record HTTP queries for testing.
 
-For ARM tests, you can use any of the two authentication system.
-For ASM legacy tests, you *have* to authenticate using AAD user/password
+For ARM tests, you can use either of the two authentication systems.
+For ASM legacy tests, you *must* authenticate using AAD user/password.
 
 ## Get a token with Azure Directory user/password
 
-1. Connect to the [Azure Classic Portal](https://manage.windowsazure.com/) with your admin account
+1. Connect to the [Azure Classic Portal](https://manage.windowsazure.com/) with your admin account.
 2. Create a user in your default AAD https://azure.microsoft.com/en-us/documentation/articles/active-directory-create-users/
-
-   **You must NOT activate Multi-Factor Authentication**
-
-3. Go to Settings - Administrators
-4. Click on *Add* and enter the email of the new user. Check the checkbox of the subscription you want to test with this user.
-5. Login to Azure Portal with this new user to change the temporary password to a new one. You will not be able to use the temporary password for OAuth login.
+   **You must NOT activate Multi-Factor Authentication!**
+3. Go to Settings - Administrators.
+4. Click on *Add* and enter the email of the new user.
+   Check the checkbox of the subscription you want to test with this user.
+5. Login to Azure Portal with this new user to change the temporary password to a new one.
+   You will not be able to use the temporary password for OAuth login.
 
 You are now able to log in Python using OAuth. You can test with this code:
 ```python
@@ -57,8 +60,10 @@ Follow this detailed link: https://azure.microsoft.com/en-us/documentation/artic
 At this point, you must have:
 
 * Your client id. Found in the "client id" box in the "Configure" page of your application in the Azure portal
-* Your secret key. Generated when you have created the application. You cannot show the key after creation.
-  If you've lost the current key, you must create a new one in the "Configure" page of your application.
+* Your secret key. Generated when you have created the application.
+  You cannot show the key after creation.
+  If you've lost the current key,
+  you must create a new one in the "Configure" page of your application.
 * You AD tenant id. It's an UUID (e.g. ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL) which point to the AD containing your application.
   You will found it in the URL when you are in the Azure portal in your AD, or in the "view endpoints" in any of the given url.
 
@@ -112,7 +117,15 @@ credentials = ServicePrincipalCredentials(
 
 ## Write the tests
 
-Tests are currently located in three folders:
+There are two test formats:
+legacy tests, which use a test framework
+situated within the Azure SDK itself,
+and tests based on the [`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package.
+
+### Legacy tests
+
+Tests from before the existence of `azure-devtools`
+are currently located in three folders:
 * azure-mgmt/tests
 * azure-servicebus/tests
 * azure-servicemanagement-legacy/tests
@@ -137,7 +150,8 @@ Valid values are:
 
 The recordings are saved in the `recordings` subfolder.
 
-The `mgmt_settings_real.py` should start from a copy of `mgmt_settings_fake.py`. Then, you change every fake settings by your actual settings.
+The `mgmt_settings_real.py` should start from a copy of `mgmt_settings_fake.py`.
+Then, you change every fake settings by your actual settings.
 **`mgmt_settings_real.py` is not intended to be committed since it contains your actual credentials. This file is added in the .gitignore for that purpose**
 
 To be able to be recorded, each test must have the `@record` decorator:
@@ -148,15 +162,45 @@ def test_usage(self):
     self.assertGreater(len(usages), 0)
 ```
 
+### Tests using azure-devtools
+
+The preferred way to write new tests
+is to use the `scenario_tests` subpackage of the
+[`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package.
+This package abstracts out some common functionality
+that is shared with the [azure-cli](https://github.com/Azure/azure-cli) test suite.
+Code in the `azure-sdk-testutils/devtools_testutils` directory
+serves as a layer providing backward compatibility and SDK-specific functionality
+on top of that provided by `azure-devtools`.
+That directory also has its own copies of the `mgmt_settings_fake.py`
+and `testsettings_local` files,
+though the latter has a slightly different format (see below).
+
+Legacy tests and `azure-devtools`-based tests differ in the following ways:
+* Tests using `azure-devtools` are located in the `tests` dir
+  alongside the modules they test, e.g. `azure-mgmt-storage/tests`,
+  rather than being lumped together in a single directory.
+* Newer tests use `azure-devtools`'s "preparers"
+  to create auxiliary resources like resource groups and storage
+  rather than doing this kind of work in the `setUp` method.
+* `testsettings_local.json` is replaced by `testsettings_local.cfg`.
+  Its single `live-mode` entry must be either `true` or `false`:
+  `true` corresponds to `testsettings_local.json`'s "Record" mode,
+  whereas `false` tries to run tests in "Playback" mode
+  but falls back to live mode to produce new recordings
+  if the required ones aren't available.
+
 ## Launch the tests
 
-The current test launcher recommendation is [nose](https://pypi.python.org/pypi/nose/). We built a nose alias script to simplify the launch of the tests:
+The current test launcher recommendation is [nose](https://pypi.python.org/pypi/nose/).
+We built a nose alias script to simplify the launch of the tests:
 
 ```Shell
 python .\azure_nosetests.py
 ```
 
-This can be considered as an alias to the `nose`, where all the azure packages are pre-defined in the `sys.path`.
+This can be considered as an alias to the `nose`,
+where all the azure packages are pre-defined in the `sys.path`.
 
 Example:
 ```Shell
