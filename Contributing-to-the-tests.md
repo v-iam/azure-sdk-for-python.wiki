@@ -78,7 +78,7 @@ credentials = ServicePrincipalCredentials(
 )
 ```
 
-# Using the Azure Python SDK framework
+# Using the Azure Python SDK test framework
 
 ## Test environment for Python beginners
 
