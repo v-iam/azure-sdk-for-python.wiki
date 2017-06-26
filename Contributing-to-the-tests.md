@@ -216,9 +216,12 @@ What follows is a list of the notable changes therein.
     import the base class `AzureMgmtTestCase`
     as well as the preparers for any necessary auxiliary resources
     needed for the test, such as `ResourceGroupPreparer`.
-2.  (Maybe) **Add a fake storage account**: when running in live mode,
-    preparers will give you a model object such as `StorageAccount` representing an Azure resource.
-    In recording mode, you can inject a fake object, with any attributes necessary for the test,
+2.  (Maybe) **Add a fake resource** for use in playback mode:
+    when running in live mode,
+    preparers will give you a model object such as `StorageAccount`
+    representing an Azure resource.
+    In recording mode, you can inject a fake object,
+    with any attributes necessary for the test,
     to the preparer so that the tests can still run.
     Some tests may not need this.
 3.  **Remove auxiliary resource creation** from `setUp()`.
