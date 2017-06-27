@@ -1,86 +1,40 @@
 # Table of contents
 
-- [Overview](#overview)
-- [Authenticate](#authenticate)
-
-  - [Get a token with Azure Directory user/password](#get-a-token-with-azure-directory-userpassword)
-  - [Get a token with Active Directory application and service principal](#get-a-token-with-active-directory-application-and-service-principal)
-
+-   [Overview](#overview)
+-   [Getting the tests to run](#running-the-tests)
+    -   [Setting up a test environment](#setting-up-a-test-environment)
+    -   [Running the tests](#running-the-tests)
+    -   [Getting Azure credentials](#getting-azure-credentials)
+        -   [Get a token with Azure Active Directory user/password](#get-a-token-with-azure-active-directory-userpassword)
+        -   [Get a token with Active Directory application and service principal](#get-a-token-with-active-directory-application-and-service-principal)
+    -   [Providing credentials to the tests](#providing-credentials-to-the-tests)
+    -   [Running tests in live mode](#running-tests-in-live-mode)
 - [Using the Azure Python SDK framework](#using-the-azure-python-sdk-framework)
 
-  - [Test env for Python beginners](#test-env-for-python-beginners)
   - [Write the tests](#write-the-tests)
   - [Launch the tests](#launch-the-tests)
 
 # Overview
 
 This page is to help you write tests for Azure Python SDK when these tests require Azure HTTP requests.
-Our test framework rests upon on a HTTP recording system ([vcr.py](https://pypi.python.org/pypi/vcrpy)).
-We will describe:
-- How to authenticate to Azure, in order to be able to record HTTP requests
-- How to write tests using our Python utility classes
+The Azure SDK test framework uses the [`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package,
+which in turn rests upon on a HTTP recording system ([vcrpy](https://pypi.python.org/pypi/vcrpy))
+that enables tests depending on network interaction
+to be run offline.
 
-# Authenticate
+In this document, we will describe:
+-   How to run the tests offline, using previously recorded HTTP interactions,
+    or online, by authenticating with Azure to record new HTTP interactions
+-   How to write new tests using our utility classes
 
-You have several ways to authenticate to Azure.
-To be able to use the test framework,
-you must use an authentication which gives you a token:
-- OAuth authentication using Azure Active Directory user/password
-- OAuth authentication using Active Directory application and service principal
+# Getting the tests to run
 
-Certificate authentication does not allow you to record HTTP queries for testing.
+This section describes how to run the SDK tests,
+by installing dependencies into a virtual environment
+and using a helper script and the [nose](https://pypi.python.org/pypi/nose/) test runner
+to choose which tests to run.
 
-For ARM tests, you can use either of the two authentication systems.
-For ASM legacy tests, you *must* authenticate using AAD user/password.
-
-## Get a token with Azure Directory user/password
-
-1. Connect to the [Azure Classic Portal](https://manage.windowsazure.com/) with your admin account.
-2. Create a user in your default AAD https://azure.microsoft.com/en-us/documentation/articles/active-directory-create-users/
-   **You must NOT activate Multi-Factor Authentication!**
-3. Go to Settings - Administrators.
-4. Click on *Add* and enter the email of the new user.
-   Check the checkbox of the subscription you want to test with this user.
-5. Login to Azure Portal with this new user to change the temporary password to a new one.
-   You will not be able to use the temporary password for OAuth login.
-
-You are now able to log in Python using OAuth. You can test with this code:
-```python
-from azure.common.credentials import UserPassCredentials
-credentials = UserPassCredentials(
-    'user@domain.com',     # Your new user
-    'my_smart_password',   # Your password
-)
-```
-
-## Get a token with Active Directory application and service principal
-
-Follow this detailed link: https://azure.microsoft.com/en-us/documentation/articles/resource-group-create-service-principal-portal/
-
-At this point, you must have:
-
-* Your client id. Found in the "client id" box in the "Configure" page of your application in the Azure portal
-* Your secret key. Generated when you have created the application.
-  You cannot show the key after creation.
-  If you've lost the current key,
-  you must create a new one in the "Configure" page of your application.
-* You AD tenant id. It's an UUID (e.g. ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL) which point to the AD containing your application.
-  You will found it in the URL when you are in the Azure portal in your AD, or in the "view endpoints" in any of the given url.
-
-You are now able to log in Python using OAuth. You can test with this code:
-```python
-from azure.common.credentials import ServicePrincipalCredentials
-
-credentials = ServicePrincipalCredentials(
-    client_id =  'ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL',
-    secret = 'XXXXXXXXXXXXXXXXXXXXXXXX',
-    tenant = 'ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL'
-)
-```
-
-# Using the Azure Python SDK test framework
-
-## Test environment for Python beginners
+## Setting up a test environment
 
 1.  If you don't already have it, install Python:
   
@@ -90,7 +44,8 @@ credentials = ServicePrincipalCredentials(
 
   Python is also available in Bash for Windows natively.
 
-2.  We recommend using a [virtual environment](https://docs.python.org/3/tutorial/venv.html) to run the tests, but it's not mandatory.
+2.  We recommend using a [virtual environment](https://docs.python.org/3/tutorial/venv.html)
+    to run the tests, but it's not mandatory.
     You can initialize a virtual environment this way:
 
     ```
@@ -98,8 +53,8 @@ credentials = ServicePrincipalCredentials(
     virtualenv mytestenv
     cd mytestenv
 
-    ./Scripts/activate # PowerShell
-    source ./bin/acticate #Linux
+    ./Scripts/activate  # PowerShell
+    source ./bin/activate  # Linux
     ```
 
 3.  Clone the repository.
@@ -116,93 +71,9 @@ credentials = ServicePrincipalCredentials(
     pip install nose # Test launcher
     ```
 
-## Write the tests
+## Running the tests
 
-There are two test formats:
-legacy tests, which use a test framework
-situated within the Azure SDK itself,
-and tests based on the [`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package.
-
-### Legacy tests
-
-Tests from before the existence of `azure-devtools`
-are located in three folders:
-* azure-mgmt/tests
-* azure-servicebus/tests
-* azure-servicemanagement-legacy/tests
-
-These folders are designed the same:
-- A `testsettings_local.json` : Recording configuration file
-- A `mgmt_settings_fake.py`   : Azure mock configuration file
-- A `mgmt_settings_real.py`   : Azure real configuration file (not in the repository)
-- A `<libtype>_testcase.py`   : Common code of the tests
-- Several `test_<file>.py`    : Test files themselves
-
-The `testsettings_local.json` specifies a mode for HTTP recordings,
-which allow the tests to be run offline.
-The file must have this form:
-```json
-{
-    "mode" : "Playback"
-}
-```
-Valid values are:
-* Playback : Use the recordings on disk to test (i.e. offline mock mode). Use configuration from `mgmt_settings_fake.py`
-* Live     : Connect directly to azure. Use configuration from `mgmt_settings_real.py`
-* Record   : Connect directly to azure and record HTTP queries/answers. Use configuration from `mgmt_settings_real.py`
-
-The recordings are saved in the `recordings` subfolder.
-
-The `mgmt_settings_real.py` file should start from a copy of `mgmt_settings_fake.py`.
-Then, replace every fake setting with a real one.
-In particular, change the `get_credentials()` function
-to return the credentials object you got in the [Authenticate](#authenticate) section.
-**`mgmt_settings_real.py` is not intended to be committed since it contains your actual credentials. To prevent this, it is included in `.gitignore`.**
-
-Legacy tests use the `@record` decorator to indicate that
-HTTP requests and responses should be recorded to or replayed from a file.
-Use the decorator like this:
-```python
-@record
-def test_usage(self):
-    usages = list(self.compute_client.usage.list(self.region))
-    self.assertGreater(len(usages), 0)
-```
-
-### Tests using azure-devtools
-
-The preferred way to write new tests
-is to use the `scenario_tests` subpackage of the
-[`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package.
-This package abstracts out some common functionality
-that is shared with the [azure-cli](https://github.com/Azure/azure-cli) test suite.
-Code in the [`azure-sdk-testutils/devtools_testutils`](azure-sdk-testutils/devtools_testutils) directory
-serves as a layer providing backward compatibility and SDK-specific functionality
-on top of that provided by `azure-devtools`.
-That directory also has its own copies of the `mgmt_settings_fake.py`
-and `testsettings_local` files,
-though the latter uses Python's ConfigParser format rather than JSON.
-
-Legacy tests and `azure-devtools`-based tests differ in the following ways:
-1.  Tests using `azure-devtools` are located in the `tests` dir
-    alongside the modules they test, e.g. `azure-mgmt-storage/tests`,
-    rather than being lumped together in a single directory.
-2.  Tests using `azure-devtools` do not use the `@record` decorator.
-    They will have recording functionality
-    by virtue of being subclasses of `azure-devtools`'s `ReplayableTest` class.
-3.  Newer tests use `azure-devtools`'s "preparers"
-    to create auxiliary resources like resource groups and storage
-    rather than doing this kind of work in the `setUp` method.
-4.  `testsettings_local.json` is replaced by `testsettings_local.cfg`.
-    Its single `live-mode` entry must be either `true` or `false`:
-    `true` corresponds to `testsettings_local.json`'s "Record" mode,
-    whereas `false` tries to run tests in "Playback" mode
-    but falls back to live mode to produce new recordings
-    if the required ones aren't available.
-
-## Launch the tests
-
-The current test launcher recommendation is [nose](https://pypi.python.org/pypi/nose/).
+Azure SDK tests use the [nose](https://pypi.python.org/pypi/nose/) test runner.
 We built a nose alias script to simplify the launch of the tests:
 
 ```Shell
@@ -213,10 +84,312 @@ This can be considered as an alias to the `nosetests` executable,
 but it also adds all the azure packages to `sys.path`
 to ensure that the tests can access them.
 
-Example:
+You can use the `--tests` option to specify particular tests to run
+rather than running the entire test suite. For example:
 ```Shell
 python ./azure_nosetests.py --tests=azure-mgmt/tests/test_mgmt_apps.py
 ```
 
-Make sure that there is a `setup.cfg` at the root of the repo to set
-the [nose parameters](http://nose.readthedocs.io/en/latest/api/commands.html).
+There should be a `setup.cfg` at the root of the repo to set
+the [nose parameters](http://nose.readthedocs.io/en/latest/api/commands.html),
+if you need to do so.
+But don't commit any changes to that file
+unless you have a very good reason!
+
+By default, tests run in playback mode,
+using recordings of HTTP interactions to simulate
+requests made against Azure and allow the tests to run offline.
+To run the tests in live (or "recording") mode,
+you'll need to set up token-based Azure authentication.
+
+## Getting Azure credentials
+
+There are several ways to authenticate to Azure,
+but to be able to record test HTTP interactions,
+you must use an OAuth authentication method which gives you a token:
+- Azure Active Directory user/password
+- Active Directory application and service principal
+
+Certificate authentication does not allow you to record HTTP queries for testing.
+
+### Get a token with Azure Active Directory user/password
+
+1.  Connect to the [Azure Classic Portal](https://manage.windowsazure.com/) with your admin account.
+2.  Create a user in your default AAD https://azure.microsoft.com/en-us/documentation/articles/active-directory-create-users/
+   **You must NOT activate Multi-Factor Authentication!**
+3.  Go to Settings - Administrators.
+4.  Click on *Add* and enter the email of the new user.
+    Check the checkbox of the subscription you want to test with this user.
+5.  Login to Azure Portal with this new user to change the temporary password to a new one.
+    You will not be able to use the temporary password for OAuth login.
+
+You are now able to log in Python using OAuth. You can test with this code:
+```python
+from azure.common.credentials import UserPassCredentials
+credentials = UserPassCredentials(
+    'user@domain.com',     # Your new user
+    'my_smart_password',   # Your password
+)
+```
+
+### Get a token with Active Directory application and service principal
+
+Follow this detailed tutorial to set up an Active Directory application and service principal:
+https://azure.microsoft.com/en-us/documentation/articles/resource-group-create-service-principal-portal/
+
+To use the credentials from Python,
+you need the application ID (a.k.a. client ID),
+authentication key (a.k.a. client secret),
+tenant ID and subscription ID from the Azure portal for use in the next step.
+[This section of the above tutorial](https://docs.microsoft.com/en-us/azure/azure-resource-manager/resource-group-create-service-principal-portal#get-application-id-and-authentication-key)
+describes where to find them
+(besides the subscription ID,
+which is in the "Overview" section of the "Subscriptions" blade.)
+
+You are now able to log in from Python using OAuth.
+You can test with this code:
+```python
+from azure.common.credentials import ServicePrincipalCredentials
+
+credentials = ServicePrincipalCredentials(
+    client_id =  'ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL',
+    secret = 'XXXXXXXXXXXXXXXXXXXXXXXX',
+    tenant = 'ABCDEFGH-1234-ABCD-1234-ABCDEFGHIJKL'
+)
+```
+
+## Providing your credentials to the tests
+
+When you run tests in playback mode,
+they use a fake credentials file,
+located at `azure-sdk-testutils/devtools_testutils/mgmt_settings_fake.py`,
+to simulate authenticating with Azure.
+
+In live mode, you need to use actual credentials
+like those you obtained in the previous section.
+To enable the tests to use them,
+make a copy of the `mgmt_settings_fake.py` file in the same location,
+and rename it `mgmt_settings_real.py`.
+Then make the following changes:
+
+*   Change the value of the `SUBSCRIPTION_ID` constant to your subscription ID.
+    (If you don't have it,
+    you can find it in the "Overview" section of the "Subscriptions" blade
+    in the [Azure portal](https://portal.azure.com/).)
+*   Change the `get_credentials()` function to construct and return
+    a `UserPassCredentials` or `ServicePrincipalCredentials` object
+    such as you constructed in the samples in the previous section.
+    (Don't forget to make sure the necessary imports are present as well!)
+
+**Important: `mgmt_settings_real.py` should not be committed since it contains your actual credentials! To prevent this, it is included in `.gitignore`.**
+
+## Running tests in live mode
+
+To configure the tests to run in live mode, you have two options:
+
+*   Set the environment variable `AZURE_TEST_RUN_LIVE`.
+    Any value for this variable will cause the tests to run in live mode,
+    so if you want to go back to playback mode you must unset it entirely.
+*   Create a `testsettings_local.cfg` file in the same directory as
+    `mgmt_settings_real.py`. It should look like the following:
+    ```
+    live-mode: true
+    ```
+    To go back to playback mode using the config file,
+    change the "true" to "false" or delete the file.
+
+Now you can run tests using the same method described in 
+[Running the tests](#running-the-tests).
+You would be well-advised to use the `--tests` option
+to specify a limited number of tests to run.
+Running the whole test suite in live mode
+will take a very long time
+and produce a great deal of changes to recording files in your Git repository.
+
+# Writing new tests
+
+SDK tests are based on the `scenario_tests` subpackage of the
+[`azure-devtools`](https://pypi.python.org/pypi/azure-devtools) package.
+`scenario_tests` is a general, mostly abstract framework
+providing several features useful for the SDK tests, for example:
+
+*   HTTP interaction recording and playback using [vcrpy](https://pypi.python.org/pypi/vcrpy)
+*   Creation and cleanup of helper resources, such as resource groups,
+    for tests that need them in order to test other services
+*   Processors for modifying requests and responses when writing or reading recordings
+    (for example, to avoid recording credential information)
+*   Patches for overriding functions and methods that don't work well with tests
+    (such as long-running operations)
+
+Code in the [`azure-sdk-testutils/devtools_testutils`](azure-sdk-testutils/devtools_testutils) directory
+provides concrete implementations of the features provided in `scenario_tests`
+that are oriented around use in SDK testing
+and that you can use directly in your unit tests.
+
+## Test structure
+
+New tests should be located alongside the packages containing the code they test.
+For example, the tests for `azure-mgmt-media` are in `azure-mgmt-media/tests`.
+Each test folder also has a `recordings` subfolder containing one .yaml recording file
+for each test that has HTTP interactions to record.
+
+There are also legacy tests in the following three locations:
+
+*   azure-mgmt/tests
+*   azure-servicebus/tests
+*   azure-servicemanagement-legacy/tests
+
+For more information about legacy tests, see [Legacy tests](Legacy-tests).
+
+## Using the Azure Python SDK test framework
+
+This section will demonstrate writing tests using `devtools_testutils`
+with a few increasingly sophisticated examples
+to show how to use some of the features of the underlying test frameworks.
+
+### Example 1: Basic Azure service interaction and recording
+
+```python
+from azure.mgmt.resource import ResourceManagementClient
+from devtools_testutils import AzureMgmtTestCase
+
+class ExampleResourceGroupTestCase(AzureMgmtTestCase):
+    def setUp(self):
+        super(ExampleResourceGroupTestCase, self).setUp()
+        self.client = self.create_mgmt_client(ResourceManagementClient)
+
+    def test_create_resource_group(self):
+        test_group_name = self.get_resource_name('testgroup')
+        group = self.client.resource_groups.create_or_update(
+            test_group_name,
+            {'location': 'westus'}
+        )
+        self.assertEqual(group.name, test_group_name)
+```
+
+This simple test creates a resource group and checks that its name
+is assigned correctly.
+
+Notes:
+
+1.  Note that this test, and many of the subsequent examples,
+    don't clean up the resources they create!
+    Your tests should clean up after themselves.
+2.  This test inherits all necessary behavior for HTTP recording and playback
+    described previously in this document
+    from its `AzureMgmtTestCase` superclass.
+    You don't need to do anything special to implement it.
+4.  The `get_resource_name()` helper method of `AzureMgmtTestCase`
+    creates a pseudorandom name based on the parameter
+    and the names of the test file and method.
+    This ensures that the name generated is the same for each run
+    of the same test, thereby ensuring reproducability,
+    but prevents name collisions if the tests are run live
+    and the same parameter is used from several different tests.
+3.  The `create_mgmt_client()` helper method of `AzureMgmtTestCase`
+    creates a client object using the credentials
+    from `mgmt_settings_fake.py` or `mgmt_settings_real.py` as appropriate,
+    with some checks to make sure it's created successfully
+    and cause the unit test to fail if not.
+
+### Example 2: Basic preparer usage
+
+```python
+from azure.mgmt.sql import SqlManagementClient
+from devtools_testutils import AzureMgmtTestCase, ResourceGroupPreparer
+
+class ExampleSqlServerTestCase(AzureMgmtTestCase):
+    def setUp(self):
+        super(ExampleSqlServerTestCase, self).setUp()
+        self.client = self.create_mgmt_client(SqlManagementClient)
+
+    @ResourceGroupPreparer()
+    def test_get_resource_groups(self, resource_group, location):
+        test_server_name = self.get_resource_name('testsqlserver')
+        server_creation = self.client.servers.create_or_update(
+            resource_group.name,
+            test_server_name,
+            {
+                'location': location,
+                'version': '12.0',
+                'administrator_login': 'mysecretname',
+                'administrator_login_password': 'HusH_Sec4et'
+            }
+        )
+        server = server_creation.result()
+        self.assertEqual(server.name, test_server_name)
+```
+
+Notes:
+
+1.  This test uses a preparer, via the `@ResourceGroupPreparer()` decorator,
+    to create a resource group.
+    The preparer makes the group available to the test
+    through the `resource_group` parameter,
+    and its location through the `location` parameter,
+    and deletes the group after the test is run.
+2.  HTTP interactions undertaken by preparers
+    to create and delete the prepared resource
+    are not recorded or played back,
+    as they're not part of what the test is testing.
+3.  If the test is run in playback mode,
+    the `resource_group` parameter will be a simple `FakeResource` object
+    with a pseudorandom `name` attribute and a blank `id` attribute.
+    If you need a more sophisticated fake object, see the next example.
+
+### Example 3: More compliated preparer usage
+
+```python
+from collections import namedtuple
+
+from azure.mgmt.storage import StorageManagementClient
+from devtools_testutils import (
+    AzureMgmtTestCase, ResourceGroupPreparer, StorageAccountPreparer
+)
+
+FakeStorageAccount = namedtuple(
+    'FakeStorageAccount',
+    ['name', 'kind']
+)
+FAKE_STORAGE = FakeStorageAccount(name='teststorage', kind='BlobStorage')
+
+class ExampleGetStorageTestCase(AzureMgmtTestCase):
+    def setUp(self):
+        super(ExampleSqlServerTestCase, self).setUp()
+        self.client = self.create_mgmt_client(StorageManagementClient)
+
+    @ResourceGroupPreparer(parameter_name='group')
+    @StorageAccountPreparer(playback_fake_resource=FAKE_STORAGE, kind='BlobStorage')
+    def test_get_storage_properties(self, group, storage_account, storage_account_key):
+        props = self.client.storage_accounts.get_properties(group.name, storage_account.name)
+        self.assertEqual(storage_account.kind, 'BlobStorage')
+```
+
+Notes:
+
+1.  Here, we want to test the `get_properties` method
+    on the `StorageAccountsOperations` object.
+    For this we need a storage account,
+    but creation of a storage account itself needs a resource group.
+    So we need both a `ResourceGroupPreparer` and a `StorageAccountPreparer`,
+    in that order.
+2.  Both preparers are customized.
+    We pass a `parameter_name` keyword argument of `group` to `ResourceGroupPreparer`,
+    and as a result the resource group is passed into the test method
+    through the `group` parameter.
+3.  We want to ensure that the group retrieved by `get_properties`
+    has a `kind` of `BlobStorage`.
+    We create a `FakeStorageAccount` object with that attribute
+    and pass it to `StorageAccountPreparer`,
+    and also pass the `kind` keyword argument to `StorageAccountPreparer`
+    so that it will be passed through when a storage account is prepared for real.
+4.  We don't need the `location` of the resource group,
+    so we omit it from the parameter list.
+    The preparer will not attempt to pass it to the test method
+    if the corresponding parameter is absent.
+5.  Similarly to how a resource group parameter is added by `ResourceGroupPreparer`,
+    `StorageAccountPreparer` passes the model object for the created storage account
+    as the `storage_account` parameter, and that parameter's name can be customized.
+    `StorageAccountPreparer` also creates an account access key
+    and passes it into the test method through a parameter named
+    by appending `_key` to the name of the parameter for the account itself.
