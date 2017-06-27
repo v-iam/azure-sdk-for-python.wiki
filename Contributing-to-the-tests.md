@@ -11,9 +11,6 @@
     -   [Running tests in live mode](#running-tests-in-live-mode)
 - [Using the Azure Python SDK test framework](#using-the-azure-python-sdk-test-framework)
 
-  - [Write the tests](#write-the-tests)
-  - [Launch the tests](#launch-the-tests)
-
 # Overview
 
 This page is to help you write tests for Azure Python SDK when these tests require Azure HTTP requests.
