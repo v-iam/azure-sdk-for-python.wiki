@@ -9,7 +9,7 @@
         -   [Get a token with Active Directory application and service principal](#get-a-token-with-active-directory-application-and-service-principal)
     -   [Providing credentials to the tests](#providing-credentials-to-the-tests)
     -   [Running tests in live mode](#running-tests-in-live-mode)
-- [Using the Azure Python SDK framework](#using-the-azure-python-sdk-framework)
+- [Using the Azure Python SDK test framework](#using-the-azure-python-sdk-test-framework)
 
   - [Write the tests](#write-the-tests)
   - [Launch the tests](#launch-the-tests)
