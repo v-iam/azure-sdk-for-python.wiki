@@ -9,7 +9,7 @@ located in the following three folders:
 
 and how to port them to use `azure-devtools`.
 
-If you haven't read [[Contributing-to-the-tests]],
+If you haven't read [Contributing to the tests](Contributing-to-the-tests),
 please do so before reading this document.
 It describes some basic concepts necessary for understanding all SDK tests.
 
