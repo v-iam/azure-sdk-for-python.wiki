@@ -158,7 +158,7 @@ credentials = ServicePrincipalCredentials(
 )
 ```
 
-## Providing your credentials to the tests
+## Providing credentials to the tests
 
 When you run tests in playback mode,
 they use a fake credentials file,
