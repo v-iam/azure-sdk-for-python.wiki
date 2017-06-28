@@ -384,11 +384,14 @@ FAKE_STORAGE = FakeStorageAccount(name='teststorage', kind='BlobStorage')
 
 class ExampleGetStorageTestCase(AzureMgmtTestCase):
     def setUp(self):
-        super(ExampleSqlServerTestCase, self).setUp()
+        super(ExampleGetStorageTestCase, self).setUp()
         self.client = self.create_mgmt_client(StorageManagementClient)
 
     @ResourceGroupPreparer(parameter_name='group')
-    @StorageAccountPreparer(playback_fake_resource=FAKE_STORAGE, kind='BlobStorage')
+    @StorageAccountPreparer(playback_fake_resource=FAKE_STORAGE,
+                            name_prefix='teststorageprops',
+                            resource_group_parameter_name='group',
+                            kind='BlobStorage')
     def test_get_storage_properties(self, group, storage_account, storage_account_key):
         props = self.client.storage_accounts.get_properties(group.name, storage_account.name)
         self.assertEqual(storage_account.kind, 'BlobStorage')
@@ -396,16 +399,20 @@ class ExampleGetStorageTestCase(AzureMgmtTestCase):
 
 Notes:
 
-1.  Here, we want to test the `get_properties` method
-    on the `StorageAccountsOperations` object.
-    For this we need a storage account,
+1.  Here, we want to test just the `get_properties` method
+    on the `StorageAccountsOperations` object,
+    but not the creation or deletion of a storage account.
+    We want to use a preparer for this,
     but creation of a storage account itself needs a resource group.
     So we need both a `ResourceGroupPreparer` and a `StorageAccountPreparer`,
     in that order.
 2.  Both preparers are customized.
     We pass a `parameter_name` keyword argument of `group` to `ResourceGroupPreparer`,
     and as a result the resource group is passed into the test method
-    through the `group` parameter.
+    through the `group` parameter (rather than the default `resource_group`).
+    Then, because `StorageAccountPreparer` needs a resource group,
+    we need to let it know about the modified parameter name.
+    We do so with the `resource_group_parameter_name` argument.
 3.  We want to ensure that the group retrieved by `get_properties`
     has a `kind` of `BlobStorage`.
     We create a `FakeStorageAccount` object with that attribute
