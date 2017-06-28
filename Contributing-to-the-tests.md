@@ -71,20 +71,22 @@ to choose which tests to run.
 ## Running the tests
 
 Azure SDK tests use the [nose](https://pypi.python.org/pypi/nose/) test runner.
-We built a nose alias script to simplify the launch of the tests:
+We built a nose alias script to simplify the launch of the tests.
+To run all the tests, you can use a wildcard as follows:
 
 ```Shell
-python ./azure_nosetests.py
+python ./azure_nosetests.py */tests
 ```
 
-This can be considered as an alias to the `nosetests` executable,
+`azure_nosetests.py` can be used as if it were an alias to the `nosetests` executable,
 but it also adds all the azure packages to `sys.path`
 to ensure that the tests can access them.
 
-You can use the `--tests` option to specify particular tests to run
+You can provide directories or individual files as positional arguemnts
+to specify particular tests to run
 rather than running the entire test suite. For example:
 ```Shell
-python ./azure_nosetests.py --tests=azure-mgmt/tests/test_mgmt_apps.py
+python ./azure_nosetests.py azure-mgmt/tests/test_mgmt_apps.py
 ```
 
 There should be a `setup.cfg` at the root of the repo to set
@@ -194,13 +196,14 @@ To configure the tests to run in live mode, you have two options:
     ```
     To go back to playback mode using the config file,
     change the "true" to "false" or delete the file.
+    (`testsettings_local.cfg` is listed in `.gitignore`
+    and not present in the repo; if it's missing,
+    the tests default to playback mode.)
 
 Now you can run tests using the same method described in 
 [Running the tests](#running-the-tests).
-You would be well-advised to use the `--tests` option
-to specify a limited number of tests to run.
-Running the whole test suite in live mode
-will take a very long time
+You would be well-advised to specify a limited number of tests to run.
+Running every existing test in live mode will take a very long time
 and produce a great deal of changes to recording files in your Git repository.
 
 # Writing new tests
@@ -269,14 +272,11 @@ is assigned correctly.
 
 Notes:
 
-1.  Note that this test, and many of the subsequent examples,
-    don't clean up the resources they create!
-    Your tests should clean up after themselves.
-2.  This test inherits all necessary behavior for HTTP recording and playback
+1.  This test inherits all necessary behavior for HTTP recording and playback
     described previously in this document
     from its `AzureMgmtTestCase` superclass.
     You don't need to do anything special to implement it.
-4.  The `get_resource_name()` helper method of `AzureMgmtTestCase`
+2.  The `get_resource_name()` helper method of `AzureMgmtTestCase`
     creates a pseudorandom name based on the parameter
     and the names of the test file and method.
     This ensures that the name generated is the same for each run
@@ -288,6 +288,16 @@ Notes:
     from `mgmt_settings_fake.py` or `mgmt_settings_real.py` as appropriate,
     with some checks to make sure it's created successfully
     and cause the unit test to fail if not.
+    You should use it for any clients you create.
+4.  Note that this test, and many of the subsequent examples,
+    don't clean up the resources they create!
+    If you create resources yourself as part of the test,
+    make sure to delete them afterwards.
+    But if you need something like a resource group
+    as a prerequisite for what you're actually trying to test,
+    you should use a "preparer" as demonstrated in the following two examples.
+    Preparers will create and clean up helper resources for you.
+
 
 ### Example 2: Basic preparer usage
 
@@ -317,22 +327,44 @@ class ExampleSqlServerTestCase(AzureMgmtTestCase):
         self.assertEqual(server.name, test_server_name)
 ```
 
+This test creates a SQL server and confirms that its name is set correctly.
+Because a SQL server must be created in a resource group,
+the test uses a `ResourceGroupPreparer` to create a group for use in the test.
+
+Preparers are [decorators](https://www.python.org/dev/peps/pep-0318/)
+that "wrap" a test method,
+transparently replacing it with another function that has some additional functionality
+before and after it's run.
+For example, the `@ResourceGroupPreparer` decorator adds the following to the wrapped method:
+*   creates a resource group
+*   inspects the argument signature of the wrapped method
+    and passes in information about the created resource group
+    if appropriately-named parameters
+    (here, `resource_group` and `location`) are present
+*   deletes the resource group after the test is run
+
 Notes:
 
-1.  This test uses a preparer, via the `@ResourceGroupPreparer()` decorator,
-    to create a resource group.
-    The preparer makes the group available to the test
-    through the `resource_group` parameter,
-    and its location through the `location` parameter,
-    and deletes the group after the test is run.
-2.  HTTP interactions undertaken by preparers
+1.  HTTP interactions undertaken by preparers
     to create and delete the prepared resource
     are not recorded or played back,
     as they're not part of what the test is testing.
-3.  If the test is run in playback mode,
+2.  If the test is run in playback mode,
     the `resource_group` parameter will be a simple `FakeResource` object
     with a pseudorandom `name` attribute and a blank `id` attribute.
     If you need a more sophisticated fake object, see the next example.
+3.  Why not use a preparer in Example 1, above?
+    
+    Preparers are only for *auxiliary* resources
+    that aren't part of the main focus of the test.
+    In example 1, we want to test the actual creation and naming
+    of the resource group, so those operations are part of the test.
+    By contrast, in example 2, the subject of the test
+    is the SQL server management operations;
+    the resource group is just a prerequisite for those operations.
+    We only want this test to fail if something is wrong with the SQL server creation.
+    If there's something wrong with the resource group creation,
+    there should be a dedicated test for that.
 
 ### Example 3: More compliated preparer usage
 
