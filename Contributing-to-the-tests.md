@@ -401,8 +401,8 @@ class ExampleMediaServiceTestCase(AzureMgmtTestCase):
                 }]
             }
         )
-
         self.assertEqual(media_obj.name, test_media_name)
+        self.client.media_service.delete(group.name, test_media_name)
 ```
 
 This test creates a media service and confirms that its name is set correctly.
