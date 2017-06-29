@@ -265,6 +265,7 @@ class ExampleResourceGroupTestCase(AzureMgmtTestCase):
             {'location': 'westus'}
         )
         self.assertEqual(group.name, test_group_name)
+        self.client.resource_groups.delete(group.name)
 ```
 
 This simple test creates a resource group and checks that its name
@@ -289,8 +290,7 @@ Notes:
     with some checks to make sure it's created successfully
     and cause the unit test to fail if not.
     You should use it for any clients you create.
-4.  Note that this test, and many of the subsequent examples,
-    don't clean up the resources they create!
+4.  Note that this test cleans up the resource group it creates!
     If you create resources yourself as part of the test,
     make sure to delete them afterwards.
     But if you need something like a resource group
@@ -311,7 +311,7 @@ class ExampleSqlServerTestCase(AzureMgmtTestCase):
         self.client = self.create_mgmt_client(SqlManagementClient)
 
     @ResourceGroupPreparer()
-    def test_get_resource_groups(self, resource_group, location):
+    def test_create_sql_server(self, resource_group, location):
         test_server_name = self.get_resource_name('testsqlserver')
         server_creation = self.client.servers.create_or_update(
             resource_group.name,
@@ -371,37 +371,46 @@ Notes:
 ```python
 from collections import namedtuple
 
-from azure.mgmt.storage import StorageManagementClient
+from azure.mgmt.media import MediaServicesManagementClient
 from devtools_testutils import (
-    AzureMgmtTestCase, ResourceGroupPreparer, StorageAccountPreparer
+    AzureMgmtTestCase, ResourceGroupPreparer, StorageAccountPreparer, FakeResource
 )
 
-FakeStorageAccount = namedtuple(
-    'FakeStorageAccount',
-    ['name', 'kind']
-)
-FAKE_STORAGE = FakeStorageAccount(name='teststorage', kind='BlobStorage')
+FAKE_STORAGE_ID = 'STORAGE-FAKE-ID'
+FAKE_STORAGE = FakeResource(name='teststorage', id=FAKE_STORAGE_ID)
 
-class ExampleGetStorageTestCase(AzureMgmtTestCase):
+class ExampleMediaServiceTestCase(AzureMgmtTestCase):
     def setUp(self):
-        super(ExampleGetStorageTestCase, self).setUp()
-        self.client = self.create_mgmt_client(StorageManagementClient)
+        super(ExampleMediaServiceTestCase, self).setUp()
+        self.client = self.create_mgmt_client(MediaServicesManagementClient)
 
     @ResourceGroupPreparer(parameter_name='group')
     @StorageAccountPreparer(playback_fake_resource=FAKE_STORAGE,
-                            name_prefix='teststorageprops',
-                            resource_group_parameter_name='group',
-                            kind='BlobStorage')
-    def test_get_storage_properties(self, group, storage_account, storage_account_key):
-        props = self.client.storage_accounts.get_properties(group.name, storage_account.name)
-        self.assertEqual(storage_account.kind, 'BlobStorage')
+                            name_prefix='testmedia',
+                            resource_group_parameter_name='group')
+    def test_create_media_service(self, group, location, storage_account, storage_account_key):
+        test_media_name = self.get_resource_name('pymediatest')
+        media_obj = self.client.media_service.create(
+            group.name,
+            test_media_name,
+            {
+                'location': location,
+                'storage_accounts': [{
+                    'id': storage_account.id,
+                    'is_primary': True,
+                }]
+            }
+        )
+
+        self.assertEqual(media_obj.name, test_media_name)
 ```
+
+This test creates a media service and confirms that its name is set correctly.
 
 Notes:
 
-1.  Here, we want to test just the `get_properties` method
-    on the `StorageAccountsOperations` object,
-    but not the creation or deletion of a storage account.
+1.  Here, we want to test creation of a media service,
+    which requires a storage account.
     We want to use a preparer for this,
     but creation of a storage account itself needs a resource group.
     So we need both a `ResourceGroupPreparer` and a `StorageAccountPreparer`,
